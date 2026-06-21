@@ -110,6 +110,9 @@ public class StreamingJob extends AnomalyDetector {
 		params.add("ggTargetStreamName: "+parameter.get("ggTargetStreamName")+nl);
 		params.add("ggStreamBatchSize: "+parameter.get("ggStreamBatchSize")+nl);
 		params.add("ggStreamExportKinesis: "+parameter.get("ggStreamExportKinesis")+nl);
+		params.add("enableLocalCache: "+parameter.get("enableLocalCache", "false")+nl);
+		params.add("localCacheDirectory: "+parameter.get("localCacheDirectory", "/tmp/stream_cache")+nl);
+		params.add("enableDirectKinesis: "+parameter.get("enableDirectKinesis", "false")+nl);
 		
 		
 		params.add("RcfShingleSize: "+parameter.get("RcfShingleSize")+nl);
@@ -129,14 +132,19 @@ public class StreamingJob extends AnomalyDetector {
 		String ggTargetStreamName = parameter.get("ggTargetStreamName", "GGTargetStream").toString();
 		String ggStreamExportKinesis = parameter.get("ggStreamExportKinesis", "tep-ingest-greengrass").toString();
 		int ggStreamBatchSize = Integer.parseInt(parameter.get("ggStreamBatchSize", "100"));
+		boolean enableLocalCache = Boolean.parseBoolean(parameter.get("enableLocalCache", "false"));
+		String localCacheDirectory = parameter.get("localCacheDirectory", "/tmp/stream_cache");
+		boolean enableDirectKinesis = Boolean.parseBoolean(parameter.get("enableDirectKinesis", "false"));
 
 		DataStream<String> tesimStream = env.addSource(new StreamManagerSource(ggSourceStreamName, ggStreamHost, ggStreamPort))
 				.name("StreamManagerSourceStream")
 				.map(new AnomalyJsonToStringPayloadFn(parameter))
 				.name("AnomalyScoreFromTesimSource");
 
-		// this `sink` will define the ingestion to the target StreamManager
-		tesimStream.addSink(new StreamManagerSink(region, ggTargetStreamName, ggStreamHost, ggStreamPort, ggStreamExportKinesis, ggStreamBatchSize)).name("StreamManagerSink");
+		// this `sink` will define the ingestion to the target StreamManager with multi-target dispatching
+		tesimStream.addSink(new StreamManagerSink(region, ggTargetStreamName, ggStreamHost, ggStreamPort,
+				ggStreamExportKinesis, ggStreamBatchSize, localCacheDirectory, enableLocalCache, enableDirectKinesis))
+				.name("StreamManagerSink");
 		
 		
 		// get execution plan
